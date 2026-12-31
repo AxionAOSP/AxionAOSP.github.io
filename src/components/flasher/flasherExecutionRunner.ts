@@ -208,21 +208,27 @@ export async function runFlashPlanTask(
   }
 }
 
+export type FlashStartOutcome = "started" | "confirm" | "blocked";
+
 export function startFlashPlan(
-  ctx: ExecutionRunnerContext, plan: FlashPlan | null, confirmed: boolean): void {
+  ctx: ExecutionRunnerContext, plan: FlashPlan | null, confirmed: boolean): FlashStartOutcome {
   const pendingKey = ctx.confirmPlanKey;
   if (confirmed) {
     setConfirmPlanKey(ctx, null);
   }
   if (!canStartPlan(ctx, plan)) {
-    return;
+    return "blocked";
   }
   const planKey = getConfirmPlanKey(plan);
   if (!confirmed && plan.requiresDestructiveConfirm) {
     setConfirmPlanKey(ctx, planKey);
-  } else if (!confirmed || pendingKey === planKey) {
-    void runFlashPlanTask(ctx, plan);
+    return "confirm";
   }
+  if (!confirmed || pendingKey === planKey) {
+    void runFlashPlanTask(ctx, plan);
+    return "started";
+  }
+  return "blocked";
 }
 
 export async function refreshDeviceSession(ctx: ExecutionRunnerContext): Promise<void> {

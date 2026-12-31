@@ -17,7 +17,7 @@ import {
   type FlasherExecutionCatalog, type FlasherExecutionDeps,
 } from "./flasherExecutionActions";
 import {
-  refreshDeviceSession, setConfirmPlanKey, startFlashPlan,
+  refreshDeviceSession, setConfirmPlanKey, startFlashPlan, type FlashStartOutcome,
 } from "./flasherExecutionRunner";
 import {
   applyDeltaFallback, dispatchRecoveryAction,
@@ -51,9 +51,9 @@ export interface UseFlasherExecutionResult extends ExecutionViewState {
   handleReboot: (target: QuickRebootTarget) => Promise<void>;
   handleCancelConfirm: () => void;
   handleApplyRecoveryAction: (action: PreFlightRecoveryAction) => void;
-  handleStartFlash: (plan: FlashPlan | null) => void;
+  handleStartFlash: (plan: FlashPlan | null) => FlashStartOutcome;
   handleCancelFlash: () => void;
-  handleConfirmFlash: (plan: FlashPlan | null) => void;
+  handleConfirmFlash: (plan: FlashPlan | null) => FlashStartOutcome;
   handleContinueCheckpoint: () => void;
   handleAcceptDeltaFallback: () => void;
 }
