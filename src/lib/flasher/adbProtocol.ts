@@ -31,7 +31,7 @@ type SideloadCommand =
   | { type: "done" }
   | { type: "fail" };
 
-const ADB_HEADER_SIZE = 24;
+export const ADB_HEADER_SIZE = 24;
 const ADB_HEADER_OFFSET = {
   command: 0, arg0: 4, arg1: 8, dataLength: 12, dataCrc32: 16, magic: 20,
 } as const;

@@ -4,7 +4,7 @@ import {
   EMPTY_BYTES, assertNotAborted, createAbortError, toTransferBuffer, toUint8Array,
 } from "./usbDevice";
 
-const DEFAULT_MAX_EMPTY_READS = 4;
+export const DEFAULT_MAX_EMPTY_READS = 4;
 const DEFAULT_MAX_OUT_CHUNK_BYTES = 1024 * 1024;
 
 export interface ClosableUsbSession {
@@ -24,20 +24,22 @@ function validateTransferInArgs(length: number, maxEmptyReads: number): void {
   }
 }
 
-async function assertTransferOk(
+export async function assertTransferOk(
   usbDevice: USBDevice, direction: "in" | "out", endpoint: number,
-  status: "ok" | "stall" | "babble"
+  status: "ok" | "stall" | "babble", context = "transfer"
 ): Promise<void> {
   if (status === "stall") {
     await usbDevice.clearHalt(direction, endpoint).catch(() => undefined);
-    throw new Error(`USB ${direction.toUpperCase()} endpoint stalled during transfer.`);
+    throw new Error(`USB ${direction.toUpperCase()} endpoint stalled during ${context}.`);
   }
   if (status === "babble") {
-    throw new Error(`USB ${direction.toUpperCase()} endpoint babble error during transfer.`);
+    throw new Error(`USB ${direction.toUpperCase()} endpoint babble error during ${context}.`);
   }
 }
 
-async function awaitTransfer<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+export async function awaitTransfer<T>(
+  operation: () => Promise<T>, signal?: AbortSignal
+): Promise<T> {
   let result: T;
   try {
     result = await operation();
