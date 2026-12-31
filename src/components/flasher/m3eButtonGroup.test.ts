@@ -110,4 +110,13 @@ describe("m3eConnectedSegmentClass", () => {
     assert.equal(hasAll(selected, ["enabled:active:rounded-xl"]), true);
     assert.equal(hasAll(M3E_PILL_PRIMARY_CLASS, ["enabled:active:rounded-xl"]), true);
   });
+
+  it("uses mobile-safe text wrapping on pills and connected segments", () => {
+    const rowMid = m3eConnectedSegmentClass({ index: 1, count: 3, selected: false });
+    assert.equal(hasNone(rowMid, ["whitespace-nowrap"]), true);
+    for (const pill of [M3E_PILL_PRIMARY_CLASS, M3E_PILL_TONAL_CLASS, M3E_PILL_DESTRUCTIVE_CLASS]) {
+      assert.equal(hasAll(pill, ["whitespace-normal", "sm:whitespace-nowrap", "text-center"]), true);
+      assert.equal(hasNone(pill, ["whitespace-nowrap"]), true);
+    }
+  });
 });
