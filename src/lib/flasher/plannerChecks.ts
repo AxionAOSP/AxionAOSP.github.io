@@ -36,6 +36,7 @@ export interface PlanAccumulator {
 }
 
 const DUAL_SLOT_SUFFIX_LENGTH = 3;
+const HAS_OWN = Object.prototype.hasOwnProperty;
 const PARTITION_SLOT_SUFFIX_REGEX = /_(a|b|ab)$/i;
 const SHELL_SAFE_ARG_REGEX = /^[A-Za-z0-9._/:+=,@%-]+$/;
 const SLOT_CLI_FLAGS: Partial<Record<SlotFlashPolicy, string>> = {
@@ -107,6 +108,20 @@ export function findLocalPartitionPackage(
     }
     return Boolean(targetFile && pkg.file.name.trim().toLowerCase() === targetFile);
   });
+}
+
+export function findCdnPartitionImage(
+  cdnImages: Record<string, CdnFileEntry>, partition: string, filename: string
+): CdnFileEntry | undefined {
+  const partKey = partition.trim().toLowerCase();
+  const fileKey = filename.trim().toLowerCase();
+  return (HAS_OWN.call(cdnImages, partition) ? cdnImages[partition] : undefined) ??
+    (partKey && HAS_OWN.call(cdnImages, partKey) ? cdnImages[partKey] : undefined) ??
+    Object.values(cdnImages).find((entry) =>
+      Boolean(entry) && (
+        (partKey.length > 0 && (entry.partitionName?.trim().toLowerCase() ?? "") === partKey) ||
+        (fileKey.length > 0 && entry.name.trim().toLowerCase() === fileKey)
+      ));
 }
 
 export function findProfileSlotPolicy(

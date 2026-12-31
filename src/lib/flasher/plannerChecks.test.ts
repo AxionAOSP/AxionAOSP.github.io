@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addCommonDeviceChecks, addOtaMatchIssues, addVanillaSlotSwitchWarning, createAccumulator,
-  finalizeFastbootAndModeChecks, findLocalPartitionPackage, findProfileSlotPolicy,
-  formatFastbootFlashCli, getNormalizedPartitionName, isDynamicTopology, pushIssue,
-  resolveEffectiveSlotPolicy, resolveEffectiveTopology, resolvePartitionUsbModes,
+  finalizeFastbootAndModeChecks, findCdnPartitionImage, findLocalPartitionPackage,
+  findProfileSlotPolicy, formatFastbootFlashCli, getNormalizedPartitionName, isDynamicTopology,
+  pushIssue, resolveEffectiveSlotPolicy, resolveEffectiveTopology, resolvePartitionUsbModes,
   validateLocalPackageMetadata,
   type FlashPlanRequest, type PlanAccumulator,
 } from "./plannerChecks";
 import type {
-  DeviceFlashProfile, DeviceTopologyType, LiveDeviceInfo, LocalPackageSelection,
+  CdnFileEntry, DeviceFlashProfile, DeviceTopologyType, LiveDeviceInfo, LocalPackageSelection,
   OfficialDeviceSummary, OtaMatchEvaluation, SlotFlashPolicy, UsbConnectionMode, ZipOtaMetadata,
 } from "./types";
 
@@ -153,6 +153,29 @@ describe("plannerChecks", () => {
       findLocalPartitionPackage([nonPart, byWs], "init_boot", " init_boot.img "),
       findLocalPartitionPackage([nonPart], "boot", "boot.img"),
     ], [byName, byFile, byWs, undefined]);
+  });
+  it("resolves CDN partition images across exact, lowercase, and value fallbacks", () => {
+    const mkCdn = (name: string, partitionName?: string): CdnFileEntry => ({
+      name, size: 1, checksum: "", downloads: 0, date: "", url: "", absoluteUrl: "",
+      type: "partition-image", partitionName,
+    });
+    const exact = mkCdn("exact.img");
+    const lower = mkCdn("lower.img");
+    const byPart = mkCdn("alt.img", "  Boot ");
+    const byFile = mkCdn("RECOVERY.IMG");
+    const undef = undefined as unknown as CdnFileEntry;
+    assert.equal(findCdnPartitionImage({ BOOT: exact, boot: lower }, "BOOT", "boot.img"), exact);
+    assert.equal(findCdnPartitionImage({ BOOT: undef, boot: lower }, "BOOT", "boot.img"), lower);
+    assert.equal(
+      findCdnPartitionImage({ BOOT: undef, boot: undef, other: byPart }, "BOOT", "boot.img"),
+      byPart,
+    );
+    assert.equal(
+      findCdnPartitionImage({ RECOVERY: undef, other: byFile }, "RECOVERY", " recovery.img "),
+      byFile,
+    );
+    assert.equal(findCdnPartitionImage({ other: byFile }, "toString", ""), undefined);
+    assert.equal(findCdnPartitionImage({ BOOT: undef }, "   ", "   "), undefined);
   });
   it("deduplicates accumulator issues, omits undefined recoveryAction, and gates VANILLA warning", () => {
     const dup = collect((acc) => {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  addVanillaSlotSwitchWarning, findLocalPartitionPackage, formatFastbootFlashCli,
-  isDynamicTopology, pushIssue, quoteShellArg, resolveEffectiveSlotPolicy,
-  resolveEffectiveTopology, resolvePartitionUsbModes, type FlashPlanRequest, type PlanAccumulator,
+  addVanillaSlotSwitchWarning, findCdnPartitionImage, findLocalPartitionPackage,
+  formatFastbootFlashCli, isDynamicTopology, pushIssue, quoteShellArg,
+  resolveEffectiveSlotPolicy, resolveEffectiveTopology, resolvePartitionUsbModes,
+  type FlashPlanRequest, type PlanAccumulator,
 } from "./plannerChecks";
 import type {
   BootstrapPartitionSpec, BuildFlavor, DeviceFlashProfile, DeviceTopologyType, FlashStep,
@@ -40,7 +41,6 @@ const F2FS_CODENAMES: ReadonlySet<string> = new Set(["rm6785", "raphael"]);
 const COPY_NOTES: ReadonlySet<string> = new Set(["mumba-copy-partitions"]);
 const F2FS_NOTES: ReadonlySet<string> = new Set(["rm6785-f2fs-required", "raphael-retrofit-f2fs"]);
 const SUPER_EMPTY_IMG = "super_empty.img";
-const HAS_OWN = Object.prototype.hasOwnProperty;
 const MD5_HEX_PATTERN = /^[0-9a-f]{32}$/;
 const normalize = (value: string): string => value.trim().toLowerCase();
 
@@ -69,14 +69,7 @@ function resolvePartitionArtifact(
       localFile: local.file,
     };
   }
-  const images = request.cdnPartitionImages;
-  const partKey = normalize(partition);
-  const fileKey = normalize(filename);
-  const cdn = (HAS_OWN.call(images, partition) ? images[partition] : undefined) ??
-    (partKey && HAS_OWN.call(images, partKey) ? images[partKey] : undefined) ??
-    Object.values(images).find((entry) =>
-      (partKey.length > 0 && normalize(entry.partitionName ?? "") === partKey) ||
-      (fileKey.length > 0 && normalize(entry.name) === fileKey));
+  const cdn = findCdnPartitionImage(request.cdnPartitionImages, partition, filename);
   return cdn ? remoteArtifact(cdn.absoluteUrl, cdn.name, cdn.size, cdn.checksum) : null;
 }
 
