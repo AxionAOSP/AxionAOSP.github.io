@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Download, Calendar, HardDrive } from "lucide-react";
+import { ArrowLeft, Download, Calendar, HardDrive, Usb } from "lucide-react";
 import DeviceImage from "@/components/DeviceImage";
 import DeviceHeaderClient from "./DeviceHeaderClient";
 
@@ -69,6 +69,33 @@ function formatDate(timestamp: number) {
     day: 'numeric'
   });
 }
+
+const FLASH_HEADER_LINK_CLASS =
+  "w-full sm:w-auto justify-center px-6 sm:px-8 py-4 bg-white/10 hover:bg-white/20 " +
+  "border border-white/5 rounded-2xl inline-flex items-center gap-3 text-white font-medium " +
+  "transition-all hover:scale-[1.02] whitespace-nowrap focus-visible:outline-2 " +
+  "focus-visible:outline-offset-2 focus-visible:outline-[var(--color-axion-accent)]";
+
+const FLASH_BUILD_LINK_CLASS =
+  "w-full sm:w-auto px-6 py-4 bg-white/10 hover:bg-white/20 border border-white/10 text-white " +
+  "font-semibold rounded-xl flex justify-center items-center gap-2 transition-all " +
+  "whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "focus-visible:outline-[var(--color-axion-accent)]";
+
+const BUILD_ACTIONS_CLASS =
+  "flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto shrink-0";
+
+const GMS_DOWNLOAD_LINK_CLASS =
+  "w-full sm:w-auto px-8 py-4 bg-[var(--color-axion-accent)] " +
+  "hover:bg-[var(--color-axion-accent-hover)] text-[#100B09] font-bold rounded-xl " +
+  "flex justify-center items-center gap-2 transition-all " +
+  "shadow-[0_0_20px_rgba(255,100,0,0.2)] hover:shadow-[0_0_40px_rgba(255,100,0,0.4)] " +
+  "hover:scale-105 whitespace-nowrap";
+
+const VANILLA_DOWNLOAD_LINK_CLASS =
+  "w-full sm:w-auto px-8 py-4 bg-white hover:bg-white/90 text-black font-bold rounded-xl " +
+  "flex justify-center items-center gap-2 transition-all hover:scale-105 " +
+  "shadow-[0_0_20px_rgba(255,255,255,0.1)] whitespace-nowrap";
 
 export default function DevicePageClient({
   initialDevice,
@@ -195,9 +222,10 @@ export default function DevicePageClient({
   const allBuilds = [...gmsBuilds, ...vanillaBuilds];
   const latestBuild = allBuilds.sort((a, b) => b.datetime - a.datetime)[0];
   const latestVersion = latestBuild?.version || null;
+  const flashHref = `/flash?device=${encodeURIComponent(device.codename)}`;
 
   return (
-    <main className="min-h-screen bg-[var(--color-axion-bg)] pt-24 pb-24 px-6 relative overflow-hidden">
+    <main className="min-h-screen bg-[var(--color-axion-bg)] pt-24 pb-24 px-4 sm:px-6 relative overflow-x-clip">
       {/* Background glow */}
       <div className="absolute top-[-10%] left-[-10%] w-[800px] h-[800px] bg-[var(--color-axion-accent)]/10 blur-[150px] rounded-full pointer-events-none" />
       
@@ -273,9 +301,15 @@ export default function DevicePageClient({
               </div>
             )}
 
-            <DeviceHeaderClient 
-              guideText={guideText} 
-              supportGroupUrl={device.support_group} 
+            <DeviceHeaderClient
+              guideText={guideText}
+              supportGroupUrl={device.support_group}
+              extraActions={
+                <Link href={flashHref} className={FLASH_HEADER_LINK_CLASS}>
+                  <Usb className="w-5 h-5 text-[var(--color-axion-accent)]" aria-hidden="true" />
+                  Web Installer
+                </Link>
+              }
             />
           </div>
 
@@ -308,8 +342,8 @@ export default function DevicePageClient({
               {gmsBuilds.length > 0 ? (
                 <div className="space-y-4">
                   {gmsBuilds.map((build) => (
-                    <div key={build.id} className="bg-white/5 border border-white/10 rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-white/10 transition-colors">
-                      <div className="space-y-2 w-full overflow-hidden">
+                    <div key={build.id} className="bg-white/5 border border-white/10 rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-white/10 transition-colors">
+                      <div className="space-y-2 w-full min-w-0 overflow-hidden">
                         <h4 className="text-base md:text-lg font-bold text-white truncate w-full md:max-w-md" title={build.filename}>{build.filename}</h4>
                         <div className="flex flex-wrap items-center gap-4 text-sm text-white/50">
                           <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" /> {formatDate(build.datetime)}</span>
@@ -317,9 +351,21 @@ export default function DevicePageClient({
                           <span className="text-[var(--color-axion-accent)] font-bold text-sm tracking-widest uppercase">v{build.version}</span>
                         </div>
                       </div>
-                      <a href={build.url} className="w-full md:w-auto px-8 py-4 bg-[var(--color-axion-accent)] hover:bg-[var(--color-axion-accent-hover)] text-[#100B09] font-bold rounded-xl flex justify-center items-center gap-2 transition-all shadow-[0_0_20px_rgba(255,100,0,0.2)] hover:shadow-[0_0_40px_rgba(255,100,0,0.4)] hover:scale-105">
-                        <Download className="w-5 h-5" /> Download
-                      </a>
+                      <div className={BUILD_ACTIONS_CLASS}>
+                        <Link
+                          href={`${flashHref}&flavor=gms`}
+                          className={FLASH_BUILD_LINK_CLASS}
+                        >
+                          <Usb
+                            className="w-4 h-4 text-[var(--color-axion-accent)]"
+                            aria-hidden="true"
+                          />
+                          Web Installer
+                        </Link>
+                        <a href={build.url} className={GMS_DOWNLOAD_LINK_CLASS}>
+                          <Download className="w-5 h-5" /> Download
+                        </a>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -336,8 +382,8 @@ export default function DevicePageClient({
               {vanillaBuilds.length > 0 ? (
                 <div className="space-y-4">
                   {vanillaBuilds.map((build) => (
-                    <div key={build.id} className="bg-white/5 border border-white/10 rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-white/10 transition-colors">
-                      <div className="space-y-2 w-full overflow-hidden">
+                    <div key={build.id} className="bg-white/5 border border-white/10 rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-white/10 transition-colors">
+                      <div className="space-y-2 w-full min-w-0 overflow-hidden">
                         <h4 className="text-base md:text-lg font-bold text-white truncate w-full md:max-w-md" title={build.filename}>{build.filename}</h4>
                         <div className="flex flex-wrap items-center gap-4 text-sm text-white/50">
                           <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" /> {formatDate(build.datetime)}</span>
@@ -345,9 +391,21 @@ export default function DevicePageClient({
                           <span className="text-[var(--color-axion-accent)] font-bold text-sm tracking-widest uppercase">v{build.version}</span>
                         </div>
                       </div>
-                      <a href={build.url} className="w-full md:w-auto px-8 py-4 bg-white hover:bg-white/90 text-black font-bold rounded-xl flex justify-center items-center gap-2 transition-all hover:scale-105 shadow-[0_0_20px_rgba(255,255,255,0.1)]">
-                        <Download className="w-5 h-5" /> Download
-                      </a>
+                      <div className={BUILD_ACTIONS_CLASS}>
+                        <Link
+                          href={`${flashHref}&flavor=vanilla`}
+                          className={FLASH_BUILD_LINK_CLASS}
+                        >
+                          <Usb
+                            className="w-4 h-4 text-[var(--color-axion-accent)]"
+                            aria-hidden="true"
+                          />
+                          Web Installer
+                        </Link>
+                        <a href={build.url} className={VANILLA_DOWNLOAD_LINK_CLASS}>
+                          <Download className="w-5 h-5" /> Download
+                        </a>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -359,7 +417,7 @@ export default function DevicePageClient({
 
           {/* Sidebar (Changelog) */}
           <div className="lg:col-span-1">
-            <div className="bg-black/40 border border-white/10 rounded-[2rem] p-8 flex flex-col max-h-[550px]">
+            <div className="bg-black/40 border border-white/10 rounded-[2rem] p-5 sm:p-8 flex flex-col max-h-[550px]">
               <h3 className="text-xl font-bold text-white mb-6 uppercase tracking-widest text-[var(--color-axion-accent)] shrink-0 select-none">Device Changelog</h3>
               <div className="flex-grow overflow-y-auto pr-2 text-sm text-white/70 whitespace-pre-wrap font-mono leading-relaxed scrollbar-thin" data-lenis-prevent>
                 {changelog}

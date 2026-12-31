@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, Usb } from "lucide-react";
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
 
@@ -28,6 +28,14 @@ export type Maintainer = {
   name: string;
   github_username: string;
 };
+
+const FLASH_LINK_CLASS =
+  "flex min-h-12 items-center justify-center gap-2 px-6 sm:px-8 py-3.5 bg-white/[0.02] " +
+  "border border-white/5 hover:bg-white/10 hover:border-white/20 rounded-full text-white " +
+  "text-xs font-bold uppercase tracking-widest transition-all duration-300 shrink-0 " +
+  "whitespace-nowrap " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "focus-visible:outline-[var(--color-axion-accent)]";
 
 export default function DevicesClient({
   devices: initialDevices,
@@ -121,7 +129,7 @@ export default function DevicesClient({
     <div className="w-full relative min-h-screen">
       <div className="flex flex-col items-center gap-6 mb-16 relative z-10 w-full">
         <div className="flex flex-col sm:flex-row gap-3 w-full">
-          <div className="relative flex-1 select-none">
+          <div className="relative flex-1 min-w-0 select-none">
             <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
             <input
               type="text"
@@ -132,6 +140,11 @@ export default function DevicesClient({
             />
           </div>
           
+          <Link href="/flash" className={FLASH_LINK_CLASS}>
+            <Usb className="w-3.5 h-3.5 text-[var(--color-axion-accent)]" aria-hidden="true" />
+            Web Installer
+          </Link>
+
           <a
             href="https://cdn.axionos.org/"
             target="_blank"
@@ -145,12 +158,12 @@ export default function DevicesClient({
           </a>
         </div>
 
-        <div className="flex gap-6 flex-wrap justify-center items-center mt-4">
+        <div className="flex gap-x-5 gap-y-2 flex-wrap justify-center items-center mt-4">
           {brands.map((brand) => (
             <button
               key={brand}
               onClick={() => setSelectedBrand(brand)}
-              className={`pb-2 border-b-2 text-[11px] font-bold uppercase tracking-[0.15em] transition-all duration-300 ${
+              className={`min-h-11 inline-flex items-center pb-2 border-b-2 text-xs font-bold uppercase tracking-[0.15em] transition-all duration-300 ${
                 selectedBrand === brand
                   ? "border-[var(--color-axion-accent)] text-[var(--color-axion-accent)]"
                   : "border-transparent text-white/40 hover:text-white hover:border-white/20"
@@ -190,11 +203,11 @@ export default function DevicesClient({
                     </span>
                   </div>
                   
-                  <h3 className="text-4xl md:text-6xl font-black text-white/70 tracking-tighter group-hover:text-white transition-colors duration-500">
+                  <h3 className="pr-20 sm:pr-24 text-3xl sm:text-4xl md:text-6xl font-black text-white/70 tracking-tighter group-hover:text-white transition-colors duration-500">
                     {device.name}
                   </h3>
                   
-                  <div className="flex items-center gap-2 text-[10px] font-bold tracking-widest text-white/40 mt-3 group-hover:text-white/75 transition-colors">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-widest text-white/40 mt-3 group-hover:text-white/75 transition-colors">
                     <span>{device.codename}</span>
                     <span>•</span>
                     <span>

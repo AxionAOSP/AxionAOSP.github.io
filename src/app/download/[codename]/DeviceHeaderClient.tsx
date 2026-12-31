@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FileText, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
@@ -9,11 +9,13 @@ import remarkGfm from "remark-gfm";
 interface DeviceHeaderClientProps {
   guideText: string | null;
   supportGroupUrl?: string;
+  extraActions?: ReactNode;
 }
 
 export default function DeviceHeaderClient({
   guideText,
   supportGroupUrl,
+  extraActions,
 }: DeviceHeaderClientProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -23,7 +25,7 @@ export default function DeviceHeaderClient({
         {guideText && (
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className={`px-8 py-4 rounded-2xl flex items-center gap-3 font-medium transition-all duration-300 border cursor-pointer hover:scale-[1.02]
+            className={`w-full sm:w-auto justify-center px-6 sm:px-8 py-4 rounded-2xl flex items-center gap-3 font-medium transition-all duration-300 border cursor-pointer hover:scale-[1.02]
               ${
                 isOpen
                   ? "bg-[var(--color-axion-accent)] text-black border-[var(--color-axion-accent)] font-bold shadow-[0_0_25px_rgba(255,100,0,0.25)] hover:bg-[var(--color-axion-accent-hover)]"
@@ -42,12 +44,14 @@ export default function DeviceHeaderClient({
             href={supportGroupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-8 py-4 bg-white/10 hover:bg-white/20 border border-white/5 rounded-2xl flex items-center gap-3 text-white font-medium transition-all hover:scale-[1.02] cursor-pointer group"
+            className="w-full sm:w-auto justify-center px-6 sm:px-8 py-4 bg-white/10 hover:bg-white/20 border border-white/5 rounded-2xl flex items-center gap-3 text-white font-medium transition-all hover:scale-[1.02] cursor-pointer group"
           >
             <ExternalLink className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
             Support Group
           </a>
         )}
+
+        {extraActions}
       </div>
 
 
