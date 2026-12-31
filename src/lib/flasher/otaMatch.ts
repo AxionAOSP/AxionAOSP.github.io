@@ -23,7 +23,11 @@ const KNOWN_PARTITIONS: ReadonlySet<string> = new Set([
   "vendor_kernel_boot", "vendor_boot", "init_boot", "vbmeta_system", "vbmeta_vendor", "vbmeta",
   "super_empty", "system_other", "system_ext", "system_dlkm", "vendor_dlkm", "odm_dlkm",
   "recovery", "dtbo", "boot", "system", "vendor", "product", "odm", "pvmfw"]);
-const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  "__proto__", "constructor", "prototype",
+]);
+export const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
+export const SAFE_STEM_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const FLAVOR_LOOKUP: ReadonlyMap<string, BuildFlavor> = new Map([
   ["VANILLA", "VANILLA"], ["GMS", "GMS"], ["CORE", "GMS"], ["PICO", "GMS"]]);
 const RELEASE_TYPES: Readonly<Record<string, true>> = {
@@ -41,9 +45,13 @@ const FIRMWARE_ZIP_PATTERN =
 const AXION_FULL_PATTERN = new RegExp(
   "^axion-([0-9]+(?:\\.[0-9]+)*)-[A-Za-z0-9_]+-[0-9]+-" +
   "(?:COMMUNITY|OFFICIAL|UNOFFICIAL)-(GMS|PICO|CORE|VANILLA)-([A-Za-z0-9._-]+)\\.zip$", "i");
+const NON_PACKAGE_ZIP_BRANCH = "-(?:otatools|symbols)|[-_]target[_-]files";
+const NON_OTA_ZIP_TAIL = "(?:-[a-z0-9._-]+)?\\.zip$";
+export const NON_PACKAGE_ZIP_PATTERN = new RegExp(
+  `(?:${NON_PACKAGE_ZIP_BRANCH})${NON_OTA_ZIP_TAIL}`, "i");
 const NON_OTA_ZIP_SUFFIX = new RegExp(
-  "(?:-(?:fastboot|img|dev-delta|delta|firmware-ota|firmware|radio|otatools|symbols)" +
-  "|[-_]target[_-]files)(?:-[a-z0-9._-]+)?\\.zip$", "i");
+  `(?:-(?:fastboot|img|dev-delta|delta|firmware-ota|firmware|radio)|` +
+  `${NON_PACKAGE_ZIP_BRANCH})${NON_OTA_ZIP_TAIL}`, "i");
 const AXION_SUFFIX_PATTERN =
   /(?:-(?:firmware-ota|firmware|radio)(?:-(?:dev-)?delta)?|-(?:dev-)?delta|-fastboot|-img)$/i;
 const LOCALE_OPTIONS: Intl.CollatorOptions = {
@@ -61,13 +69,13 @@ const readRecordList = (raw: unknown, key: string): Record<string, unknown>[] =>
 };
 const asSafeText = (val: unknown): string | undefined => {
   const text = typeof val === "string" ? val.trim() : "";
-  return text && text.length <= MAX_TEXT_LENGTH && !/[\u0000-\u001f\u007f]/.test(text)
+  return text && text.length <= MAX_TEXT_LENGTH && !CONTROL_CHAR_PATTERN.test(text)
     ? text : undefined;
 };
 const asSafeIdentifier = (val: unknown): string | undefined => {
   const text = asSafeText(val);
   return text && text.length <= MAX_IDENTIFIER_LENGTH && !FORBIDDEN_KEYS.has(text.toLowerCase()) &&
-    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(text) ? text : undefined;
+    SAFE_STEM_PATTERN.test(text) ? text : undefined;
 };
 const parseIntMin = (val: unknown, min: number): number | undefined =>
   typeof val === "number" && Number.isFinite(val) && val >= min ? Math.floor(val) : undefined;
@@ -196,6 +204,22 @@ function classifyZipType(baseName: string, lower: string): PackageArtifactType {
   return "unknown";
 }
 
+export function parsePartitionStem(
+  stem: string,
+  extraPartitions?: ReadonlySet<string>,
+): string | undefined {
+  const safe = asSafeIdentifier(stem.toLowerCase());
+  const base = safe ? PARTITION_STEM_PATTERN.exec(safe)?.[1] : undefined;
+  if (!base) {
+    return undefined;
+  }
+  return KNOWN_PARTITIONS.has(base) ||
+    CUSTOM_VBMETA_PATTERN.test(base) ||
+    extraPartitions?.has(base)
+    ? base
+    : undefined;
+}
+
 export function classifyCdnFile(name: string): CdnFileClassification {
   const safePath = parseSafePath(name, true);
   if (!safePath) {
@@ -204,12 +228,8 @@ export function classifyCdnFile(name: string): CdnFileClassification {
   const baseName = safePath.split("/").pop() ?? "";
   const lower = baseName.toLowerCase();
   if (lower.endsWith(IMG_EXT)) {
-    const stem = asSafeIdentifier(lower.slice(0, -IMG_EXT.length));
-    const base = stem ? PARTITION_STEM_PATTERN.exec(stem)?.[1] : undefined;
-    return base && (KNOWN_PARTITIONS.has(base) || CUSTOM_VBMETA_PATTERN.test(base)) ? {
-      type: "partition-image",
-      partitionName: base,
-    } : { type: "unknown" };
+    const partitionName = parsePartitionStem(lower.slice(0, -IMG_EXT.length));
+    return partitionName ? { type: "partition-image", partitionName } : { type: "unknown" };
   }
   const type = classifyZipType(baseName, lower);
   if (type === "unknown") {
