@@ -11,6 +11,18 @@
   --color-axion-text: #FFFFFF;
   --color-axion-text-secondary: rgba(255, 255, 255, 0.65);
   --color-axion-border: rgba(255, 255, 255, 0.08);
+  --color-flasher-primary: #F5B991;
+  --color-flasher-primary-hover: #F6BF9A;
+  --color-flasher-primary-active: #DFA884;
+  --color-flasher-on-primary: #17100D;
+  --color-flasher-surface: #231A15;
+  --color-flasher-surface-hover: #352C28;
+  --color-flasher-surface-active: #39312C;
+  --color-flasher-on-surface: #EDE2DC;
+  --color-flasher-disabled-bg: #1E1612;
+  --color-flasher-disabled-text: #9B8C83;
+  --color-flasher-selected-disabled-bg: #352922;
+  --color-flasher-selected-disabled-text: #C2B5AD;
 
   --font-sans: var(--font-geist-sans), sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
