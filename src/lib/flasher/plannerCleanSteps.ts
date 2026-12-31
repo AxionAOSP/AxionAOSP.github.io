@@ -9,6 +9,7 @@ import type {
   OfficialDeviceSummary, OtaReleaseEntry, SlotFlashPolicy, UsbConnectionMode,
 } from "./types";
 
+type RemoteArtifact = NonNullable<FlashStep["fallbackStep"]>;
 type ArtifactFields = Pick<FlashStep,
   "artifactUrl" | "artifactFilename" | "artifactSize" | "artifactMd5" | "localFile">;
 type NoticeStepInput = {
@@ -48,9 +49,10 @@ function normalizeMd5(value: string | undefined): string {
   return MD5_HEX_PATTERN.test(cleaned) ? cleaned : "";
 }
 
-function remoteArtifact(url: string, filename: string, size: number, md5: string): ArtifactFields {
+export function remoteArtifact(
+  url: string, filename: string, size: number, md5: string): RemoteArtifact {
   return {
-    artifactUrl: url,
+    artifactUrl: url.trim(),
     artifactFilename: filename,
     artifactSize: size,
     artifactMd5: normalizeMd5(md5),
@@ -138,8 +140,9 @@ export function addRecoveryTransitionStep(profile: DeviceFlashProfile, acc: Plan
   });
 }
 
-export function buildCompleteStepDetail(flavor: BuildFlavor, isAb: boolean): string {
-  if (flavor === "VANILLA" && isAb) {
+export function buildCompleteStepDetail(
+  flavor: BuildFlavor, isAb: boolean, isRomOta = true): string {
+  if (flavor === "VANILLA" && isAb && isRomOta) {
     return "Flashing complete. If installing GApps or add-ons, reboot back into Recovery Mode " +
       "first to switch slots before sideloading them; otherwise reboot to system.";
   }
