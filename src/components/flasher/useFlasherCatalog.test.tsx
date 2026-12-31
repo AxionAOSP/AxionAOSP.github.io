@@ -76,7 +76,7 @@ async function withMockFetch<T>(
 function mountHook<R extends BundleFrame>(
   root: Root, useHook: (props: UseFlasherCatalogOptions) => R, inlineLog = false
 ) {
-  let latest: R | null = null;
+  const holder: { latest: R | null } = { latest: null };
   const refs = { mountedRef: { current: true }, isRunningRef: { current: false } };
   const logs: string[] = [];
   const frames: Array<readonly [boolean, boolean, boolean]> = [];
@@ -85,8 +85,11 @@ function mountHook<R extends BundleFrame>(
   };
   const Harness = (props: UseFlasherCatalogOptions) => {
     const appendLog = inlineLog ? (l: LogEntry["level"], m: string) => log(l, m) : props.appendLog;
-    latest = useHook({ ...props, appendLog });
-    frames.push([latest.bundleLoading, latest.activeBundle !== null, latest.isBundleBlocked]);
+    const next = useHook({ ...props, appendLog });
+    useEffect(() => {
+      holder.latest = next;
+    });
+    frames.push([next.bundleLoading, next.activeBundle !== null, next.isBundleBlocked]);
     return null;
   };
   const render = (devs: OfficialDeviceSummary[], query?: FlasherCatalogQuery, qs?: string) => {
@@ -96,10 +99,10 @@ function mountHook<R extends BundleFrame>(
         </SearchParamsContext.Provider>);
   };
   const state = (): R => {
-    if (latest === null) {
+    if (holder.latest === null) {
       throw new Error("Harness not rendered.");
     }
-    return latest;
+    return holder.latest;
   };
   return { ...refs, render, state, logs, frames };
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { executeFlashPlan } from "@/lib/flasher/runner";
 import {
@@ -130,45 +130,31 @@ function buildFallbackContext(ctx: HookExecutionContext): FallbackActionContext 
     },
   };
 }
-function buildExecutionActions(ctx: HookExecutionContext) {
-  const resetStepState = () => {
-    if (ctx.alive() && !ctx.isRunning()) {
-      ctx.confirmPlanKey = null;
-      ctx.deltaOffer = null;
-      ctx.patchView({
-        confirmOpen: false, stepStatuses: {}, stepErrors: {}, deltaFallbackOffer: null,
-      });
-    }
-  };
-  const handleAcceptDeltaFallback = () => {
-    if (ctx.alive() && !ctx.isRunning()) {
-      applyDeltaFallback(buildFallbackContext(ctx));
-      resetStepState();
-    }
-  };
-  const handleCancelFlash = () => {
-    if (ctx.abort && !ctx.abort.signal.aborted) {
-      ctx.connectAbort?.abort();
-      ctx.connectAbort = null;
-      ctx.abort.abort();
-      ctx.checkpoint?.(true);
-      ctx.log("warn", "Cancellation requested by user.");
-    }
-  };
-  return {
-    resetStepState, handleCancelFlash, handleAcceptDeltaFallback,
-    handleConnectUsb: () => connectUsbSession(ctx),
-    handleDisconnectUsb: () => disconnectUsbSession(ctx),
-    handleRefreshDevice: () => refreshDeviceSession(ctx),
-    handleCancelSnapshot: () => cancelSnapshot(ctx),
-    handleReboot: (target: QuickRebootTarget) => rebootDevice(ctx, target),
-    handleCancelConfirm: () => setConfirmPlanKey(ctx, null),
-    handleApplyRecoveryAction: (action: PreFlightRecoveryAction) =>
-      dispatchRecoveryAction(buildFallbackContext(ctx), action, handleAcceptDeltaFallback),
-    handleStartFlash: (plan: FlashPlan | null) => startFlashPlan(ctx, plan, false),
-    handleConfirmFlash: (plan: FlashPlan | null) => startFlashPlan(ctx, plan, true),
-    handleContinueCheckpoint: () => ctx.checkpoint?.(false),
-  };
+function resetExecutionStepState(ctx: HookExecutionContext) {
+  if (ctx.alive() && !ctx.isRunning()) {
+    ctx.confirmPlanKey = null;
+    ctx.deltaOffer = null;
+    ctx.patchView({
+      confirmOpen: false, stepStatuses: {}, stepErrors: {}, deltaFallbackOffer: null,
+    });
+  }
+}
+
+function acceptExecutionDeltaFallback(ctx: HookExecutionContext) {
+  if (ctx.alive() && !ctx.isRunning()) {
+    applyDeltaFallback(buildFallbackContext(ctx));
+    resetExecutionStepState(ctx);
+  }
+}
+
+function cancelExecutionFlash(ctx: HookExecutionContext) {
+  if (ctx.abort && !ctx.abort.signal.aborted) {
+    ctx.connectAbort?.abort();
+    ctx.connectAbort = null;
+    ctx.abort.abort();
+    ctx.checkpoint?.(true);
+    ctx.log("warn", "Cancellation requested by user.");
+  }
 }
 
 function attachReturnListeners(ctx: HookExecutionContext): () => void {
@@ -193,25 +179,35 @@ export function useFlasherExecution(
   options: UseFlasherExecutionOptions
 ): UseFlasherExecutionResult {
   const [view, setView] = useState<ExecutionViewState>(INITIAL_VIEW_STATE);
-  const [ctx] = useState(() => createExecutionContext(options, setView));
+  const ctxRef = useRef<HookExecutionContext | null>(null);
+  const optionsRef = useRef(options);
+  const getCtx = useCallback(() => {
+    if (ctxRef.current === null) {
+      ctxRef.current = createExecutionContext(optionsRef.current, setView);
+    }
+    return ctxRef.current;
+  }, []);
   const checkSupported = options.deps?.isWebUsbSupported ?? isWebUsbSupported;
   const checkReason = options.deps?.getWebUsbUnsupportedReason ?? getWebUsbUnsupportedReason;
   const webUsbSupported = useSyncExternalStore(subscribeNoop, checkSupported, serverSupported);
   const webUsbReason = useSyncExternalStore(subscribeNoop, checkReason, serverReason);
   const prevCodenameRef = useRef<string | null>(options.expectedDeviceCodename ?? null);
   useEffect(() => {
+    optionsRef.current = options;
+    const ctx = getCtx();
     ctx.options = options;
     ctx.catalog = options.catalog;
     ctx.deps = { ...DEFAULT_DEPS, ...options.deps };
-  }, [ctx, options]);
+  }, [getCtx, options]);
   useEffect(() => {
     const nextCodename = options.expectedDeviceCodename ?? null;
     if (prevCodenameRef.current !== nextCodename) {
       prevCodenameRef.current = nextCodename;
-      resetAutoConnectAttempts(ctx);
+      resetAutoConnectAttempts(getCtx());
     }
-  }, [ctx, options.expectedDeviceCodename]);
+  }, [getCtx, options.expectedDeviceCodename]);
   useEffect(() => {
+    const ctx = getCtx();
     if (ctx.unmountAbort.signal.aborted) {
       ctx.unmountAbort = new AbortController();
       ctx.unmountSignal = ctx.unmountAbort.signal;
@@ -223,7 +219,25 @@ export function useFlasherExecution(
       detach();
       cleanupExecutionContext(ctx);
     };
-  }, [ctx]);
-  const actions = useMemo(() => buildExecutionActions(ctx), [ctx]);
+  }, [getCtx]);
+  const actions = useMemo(() => {
+    const acceptFallback = () => acceptExecutionDeltaFallback(getCtx());
+    return {
+      resetStepState: () => resetExecutionStepState(getCtx()),
+      handleCancelFlash: () => cancelExecutionFlash(getCtx()),
+      handleAcceptDeltaFallback: acceptFallback,
+      handleConnectUsb: () => connectUsbSession(getCtx()),
+      handleDisconnectUsb: () => disconnectUsbSession(getCtx()),
+      handleRefreshDevice: () => refreshDeviceSession(getCtx()),
+      handleCancelSnapshot: () => cancelSnapshot(getCtx()),
+      handleReboot: (target: QuickRebootTarget) => rebootDevice(getCtx(), target),
+      handleCancelConfirm: () => setConfirmPlanKey(getCtx(), null),
+      handleApplyRecoveryAction: (action: PreFlightRecoveryAction) =>
+        dispatchRecoveryAction(buildFallbackContext(getCtx()), action, acceptFallback),
+      handleStartFlash: (plan: FlashPlan | null) => startFlashPlan(getCtx(), plan, false),
+      handleConfirmFlash: (plan: FlashPlan | null) => startFlashPlan(getCtx(), plan, true),
+      handleContinueCheckpoint: () => getCtx().checkpoint?.(false),
+    };
+  }, [getCtx]);
   return { ...view, webUsbSupported, webUsbReason, ...actions };
 }

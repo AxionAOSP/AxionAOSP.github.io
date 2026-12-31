@@ -142,16 +142,17 @@ async function assertConnectCloseRace(
 describe("FastbootWebUsbClient", () => {
   it("rejects non-Fastboot devices and reconnects after external close", async () => {
     await assert.rejects(connectMockClient(() => [], 0x01), /Fastboot interface/);
-    let claimHook: (() => Promise<void>) | undefined;
+    const claimHook: { current?: () => Promise<void> } = {};
     const { client, usbDevice, calls } = createMockClient(
-      () => [packet("OKAY")], 0x03, undefined, undefined, () => claimHook?.() ?? Promise.resolve(),
+      () => [packet("OKAY")], 0x03, undefined, undefined,
+      () => claimHook.current?.() ?? Promise.resolve(),
     );
     await client.connect();
     usbDevice.opened = false;
     await assert.rejects(client.runCommand("getvar:product"), /not connected/);
     const claimEntered = createDeferred<void>();
     const claimGuard = createDeferred<void>();
-    claimHook = () => {
+    claimHook.current = () => {
       claimEntered.resolve();
       return claimGuard.promise;
     };

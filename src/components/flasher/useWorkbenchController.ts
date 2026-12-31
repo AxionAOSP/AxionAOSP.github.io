@@ -212,17 +212,26 @@ function useWorkbenchInfra() {
 }
 
 function useDerivedPlan(input: PlanInput): DerivedPlan {
-  const live = input.liveDevice;
+  const {
+    selectedDevice, profile, liveDevice: live, isBundleBlocked, mode, flavor,
+    selectedRelease, selectedCdnFile, localPackages, cdnPartitionImages,
+    preferDelta, includeFirmwareOta, wipeSuper, slotOverride, failedDeltaIds,
+  } = input;
   const plan = useMemo<FlashPlan | null>(() => {
-    if (!input.profile || input.isBundleBlocked) return null;
-    const hasLocal = input.mode === "local-package" && input.localPackages.length > 0;
-    const device = input.selectedDevice ?? (hasLocal ? buildFallbackLocalDevice(live) : null);
-    return device ? buildFlashPlan({ ...input, device, profile: input.profile }) : null;
+    if (!profile || isBundleBlocked) return null;
+    const hasLocal = mode === "local-package" && localPackages.length > 0;
+    const device = selectedDevice ?? (hasLocal ? buildFallbackLocalDevice(live) : null);
+    return device
+      ? buildFlashPlan({
+          device, profile, liveDevice: live, mode, flavor, selectedRelease, selectedCdnFile,
+          localPackages, cdnPartitionImages, preferDelta, includeFirmwareOta, wipeSuper,
+          slotOverride, failedDeltaIds,
+        })
+      : null;
   }, [
-    input.selectedDevice, input.profile, live, input.isBundleBlocked, input.mode, input.flavor,
-    input.selectedRelease, input.selectedCdnFile, input.localPackages, input.cdnPartitionImages,
-    input.preferDelta, input.includeFirmwareOta, input.wipeSuper, input.slotOverride,
-    input.failedDeltaIds,
+    selectedDevice, profile, live, isBundleBlocked, mode, flavor, selectedRelease,
+    selectedCdnFile, localPackages, cdnPartitionImages, preferDelta, includeFirmwareOta,
+    wipeSuper, slotOverride, failedDeltaIds,
   ]);
   const confirmKey = useMemo(() => {
     if (!plan || !live) return null;
@@ -258,18 +267,22 @@ function useRunController(
   const { plan, confirmKey, selectionKey } = derived;
   const [executedPlanKey, setExecutedPlanKey] = useState<string | null>(null);
   const [confirmTargetKey, setConfirmTargetKey] = useState<string | null>(null);
+  const { handleCancelConfirm, confirmOpen: executionConfirmOpen } = execution;
   const cancelConfirm = useCallback(() => {
     setConfirmTargetKey(null);
-    execution.handleCancelConfirm();
-  }, [execution.handleCancelConfirm]);
+    handleCancelConfirm();
+  }, [handleCancelConfirm]);
   const confirmOpen =
-    execution.confirmOpen && canConfirm && Boolean(plan?.requiresDestructiveConfirm) &&
+    executionConfirmOpen && canConfirm && Boolean(plan?.requiresDestructiveConfirm) &&
     confirmKey !== null && confirmKey === confirmTargetKey;
+  if (confirmTargetKey !== null && !confirmOpen) {
+    setConfirmTargetKey(null);
+  }
   useEffect(() => {
-    if ((execution.confirmOpen || confirmTargetKey !== null) && !confirmOpen) {
-      cancelConfirm();
+    if (executionConfirmOpen && !confirmOpen) {
+      handleCancelConfirm();
     }
-  }, [execution.confirmOpen, confirmTargetKey, confirmOpen, cancelConfirm]);
+  }, [executionConfirmOpen, confirmOpen, handleCancelConfirm]);
   const launch = (action: () => FlashStartOutcome, allowPrompt: boolean) => {
     const outcome = action();
     if (outcome === "started") {
@@ -301,9 +314,9 @@ function useRebootConfirmController(opts: RebootConfirmOptions): RebootConfirmSt
     !blockedByFlashDialog && pending !== null && canReboot && liveDevice !== null &&
     usbKey !== null && pending.usbKey === usbKey &&
     isStepRebootSupported(pending.target, liveDevice, profile);
-  useEffect(() => {
-    if (pending !== null && !open) setPending(null);
-  }, [pending, open]);
+  if (pending !== null && !open) {
+    setPending(null);
+  }
   const requestReboot = useCallback(
     (target: QuickRebootTarget) => {
       if (blockedByFlashDialog || !canReboot || !liveDevice || !usbKey) return;
@@ -358,9 +371,10 @@ function useConnectedDeviceState(
     catalog.selectedDevice?.codename.toLowerCase() !== connectedDevice.codename.toLowerCase()
       ? connectedDevice.codename
       : null;
+  const { autoSelectUsbDevice } = catalog;
   useEffect(() => {
-    if (syncTarget) catalog.autoSelectUsbDevice(syncTarget);
-  }, [syncTarget, catalog.autoSelectUsbDevice]);
+    if (syncTarget) autoSelectUsbDevice(syncTarget);
+  }, [syncTarget, autoSelectUsbDevice]);
   const activeDevice =
     execution.isRunning && catalog.selectedDevice ? catalog.selectedDevice : connectedDevice;
   const activeBundle =

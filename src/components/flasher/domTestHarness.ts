@@ -149,6 +149,14 @@ export class TestEvent {
   }
 }
 
+function collectAncestors(node: TestNode): TestNode[] {
+  const chain: TestNode[] = [];
+  for (let current: TestNode | null = node; current !== null; current = current.parentNode) {
+    chain.push(current);
+  }
+  return chain;
+}
+
 export class TestNode {
   private readonly listeners = new Map<string, Set<TestEventListener>>();
   private readonly attributes = new Map<string, string>();
@@ -197,11 +205,7 @@ export class TestNode {
     this.listeners.get(eventListenerKey(type, options))?.delete(fn);
   }
   ancestors(): TestNode[] {
-    const chain: TestNode[] = [];
-    for (let current: TestNode | null = this; current !== null; current = current.parentNode) {
-      chain.push(current);
-    }
-    return chain;
+    return collectAncestors(this);
   }
   private dispatchPhase(event: TestEvent, targets: TestNode[], capture: boolean): void {
     const key = eventListenerKey(event.type, capture);
