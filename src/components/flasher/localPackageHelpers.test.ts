@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { crc32 } from "node:zlib";
 import type { LocalPackageSelection, ZipOtaMetadata } from "@/lib/flasher/types";
 import {
   getPackagesSignature,
@@ -13,76 +12,9 @@ import {
   UNSUPPORTED_EXT_ERROR,
   updatePartitionSelection,
 } from "./localPackageHelpers";
+import { makeBinaryFile, makeZipFile } from "./zipFixtureTestHelper";
 
-type ZipEntryInput = readonly [string, string | Uint8Array];
-
-interface ZipEntryParts {
-  local: Uint8Array;
-  body: Uint8Array;
-  central: Uint8Array;
-}
-
-const textEncoder = new TextEncoder();
 const CRAU_MAGIC = new Uint8Array([0x43, 0x72, 0x41, 0x55, 0, 0, 0, 2]);
-
-function buildZipEntry(
-  entryName: string,
-  raw: string | Uint8Array,
-  offset: number,
-): ZipEntryParts {
-  const nameBytes = textEncoder.encode(entryName);
-  const body = typeof raw === "string" ? textEncoder.encode(raw) : raw;
-  const local = new Uint8Array(30 + nameBytes.length);
-  const central = new Uint8Array(46 + nameBytes.length);
-  const localView = new DataView(local.buffer);
-  const centralView = new DataView(central.buffer);
-  const checksum = crc32(body);
-
-  localView.setUint32(0, 0x04034b50, true);
-  centralView.setUint32(0, 0x02014b50, true);
-  localView.setUint32(14, checksum, true);
-  centralView.setUint32(16, checksum, true);
-  localView.setUint32(18, body.length, true);
-  centralView.setUint32(20, body.length, true);
-  localView.setUint32(22, body.length, true);
-  centralView.setUint32(24, body.length, true);
-  localView.setUint16(26, nameBytes.length, true);
-  centralView.setUint16(28, nameBytes.length, true);
-  centralView.setUint32(42, offset, true);
-  local.set(nameBytes, 30);
-  central.set(nameBytes, 46);
-
-  return { local, body, central };
-}
-
-function makeZipFile(name: string, entries: readonly ZipEntryInput[]): File {
-  const locals: Uint8Array[] = [];
-  const centrals: Uint8Array[] = [];
-  let offset = 0;
-
-  for (const [entryName, raw] of entries) {
-    const built = buildZipEntry(entryName, raw, offset);
-    locals.push(built.local, built.body);
-    centrals.push(built.central);
-    offset += built.local.length + built.body.length;
-  }
-
-  const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
-  const eocd = new Uint8Array(22);
-  const eocdView = new DataView(eocd.buffer);
-  eocdView.setUint32(0, 0x06054b50, true);
-  eocdView.setUint16(8, entries.length, true);
-  eocdView.setUint16(10, entries.length, true);
-  eocdView.setUint32(12, centralSize, true);
-  eocdView.setUint32(16, offset, true);
-
-  const parts = [...locals, ...centrals, eocd].map((part) => new Uint8Array(part));
-  return new File(parts, name);
-}
-
-function makeBinaryFile(name: string, size = 64): File {
-  return new File(size > 0 ? [new Uint8Array(size)] : [], name);
-}
 
 function makeBaseMetadata(overrides: Partial<ZipOtaMetadata> = {}): ZipOtaMetadata {
   return {
