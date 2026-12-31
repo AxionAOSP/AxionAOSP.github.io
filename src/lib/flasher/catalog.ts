@@ -23,7 +23,7 @@ const MAX_CODENAME_LENGTH = 128;
 const MAX_URL_LENGTH = 2048;
 const REQUEST_TIMEOUT_MS = 15000;
 const CODENAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
+export const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
 type CdnListingResult = {
@@ -40,7 +40,7 @@ type FetchOkResult<T> = {
   status: number;
 };
 
-const isAbortError = (error: unknown): boolean =>
+export const isAbortError = (error: unknown): boolean =>
   typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
 const cancelBody = (response: Response | null): Promise<void> =>
   response?.body ? response.body.cancel().catch(() => undefined) : Promise.resolve();
@@ -57,13 +57,20 @@ function rethrowIfAborted(error: unknown, signal?: AbortSignal): void {
   }
   throwIfAborted(signal);
 }
-function validateCodename(codename: string): string {
-  const trimmed = CONTROL_CHAR_PATTERN.test(codename) ? "" : codename.trim();
+export function parseCodename(raw: string): string | null {
+  const trimmed = CONTROL_CHAR_PATTERN.test(raw) ? "" : raw.trim();
   if (!trimmed || trimmed.length > MAX_CODENAME_LENGTH || trimmed.includes("..") ||
     FORBIDDEN_KEYS.has(trimmed.toLowerCase()) || !CODENAME_PATTERN.test(trimmed)) {
-    throw new Error("Invalid device codename.");
+    return null;
   }
   return trimmed;
+}
+function validateCodename(codename: string): string {
+  const parsed = parseCodename(codename);
+  if (!parsed) {
+    throw new Error("Invalid device codename.");
+  }
+  return parsed;
 }
 function hasOwnArrayField(value: unknown, key: string): boolean {
   return typeof value === "object" && value !== null && !Array.isArray(value) &&
