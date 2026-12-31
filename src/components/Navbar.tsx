@@ -6,6 +6,13 @@ import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
+const FOCUS_RING_CLASS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "focus-visible:outline-[var(--color-axion-accent)]";
+
+const NAV_LINK_CLASS =
+  `inline-flex items-center py-1.5 rounded-sm text-sm font-medium transition-colors ${FOCUS_RING_CLASS}`;
+
 export default function Navbar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -55,13 +62,13 @@ export default function Navbar() {
           <span className="text-white font-bold text-xl tracking-tight">Axion OS</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-8">
-          <nav className="flex items-center gap-8">
+        <div className="hidden md:flex items-center md:gap-5 lg:gap-8">
+          <nav className="flex items-center md:gap-5 lg:gap-8">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-sm font-medium transition-colors ${
+                className={`${NAV_LINK_CLASS} ${
                   pathname === link.href
                     ? "text-white"
                     : "text-white/60 hover:text-white"
@@ -82,7 +89,8 @@ export default function Navbar() {
 
         {/* Mobile Menu Toggle */}
         <button
-          className="md:hidden text-white"
+          type="button"
+          className={`md:hidden inline-flex items-center justify-center min-h-11 min-w-11 -mr-2 rounded-lg text-white ${FOCUS_RING_CLASS}`}
           onClick={() => {
             setMobileMenuOpen(!mobileMenuOpen);
           }}
@@ -97,16 +105,16 @@ export default function Navbar() {
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, pointerEvents: "none" }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute top-full left-0 w-full bg-black/95 backdrop-blur-3xl border-b border-white/10 flex flex-col md:hidden py-6 px-6 gap-4 overflow-hidden"
+            className="absolute top-full left-0 w-full max-h-[calc(100dvh-5.75rem)] overflow-y-auto hide-scrollbar bg-black/95 backdrop-blur-3xl border-b border-white/10 flex flex-col md:hidden py-5 px-6 gap-2"
           >
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`text-lg font-medium py-1 transition-colors ${
+                className={`min-h-11 flex items-center rounded-sm text-lg font-medium transition-colors ${FOCUS_RING_CLASS} ${
                   pathname === link.href
                     ? "text-white"
                     : "text-white/60"

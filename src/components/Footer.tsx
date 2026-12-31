@@ -7,6 +7,11 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
+const FOOTER_LINK_CLASS =
+  "inline-flex min-h-11 items-center py-2 rounded-sm hover:text-white transition-colors " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "focus-visible:outline-[var(--color-axion-accent)]";
+
 export default function Footer() {
   const pathname = usePathname();
   const isHomePage = pathname === "/";
@@ -75,7 +80,7 @@ export default function Footer() {
               <svg className="w-4 h-4 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </p>
             <p className="text-[var(--color-axion-text-secondary)] text-sm group-hover:text-white/90 transition-colors">
-              Check out our fully interactive devices portal to see if your phone is officially supported by Axion OS.
+              Check out our fully interactive devices page to see if your phone is officially supported by Axion OS.
             </p>
           </Link>
         )}
@@ -85,13 +90,20 @@ export default function Footer() {
         <div className={`${isHomePage ? "border-t border-[var(--color-axion-border)] pt-8" : "pt-0"} flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-[var(--color-axion-text-secondary)]`}>
           <p>© 2025 - 2026 Axion OS. All rights reserved.</p>
           
-          <div className="flex flex-wrap justify-center gap-6 text-sm text-[var(--color-axion-text-secondary)]">
-            <Link href="/download" className="hover:text-white transition-colors">Downloads</Link>
-            <Link href="/contributors" className="hover:text-white transition-colors">Team</Link>
-            <Link href="/blog" className="hover:text-white transition-colors">Blog</Link>
-            <Link href="/faq" className="hover:text-white transition-colors">FAQ</Link>
-            <Link href="/keybox" className="hover:text-white transition-colors">Keybox</Link>
-            <a href="https://github.com/AxionAOSP" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">Source Code</a>
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm text-[var(--color-axion-text-secondary)]">
+            <Link href="/download" className={FOOTER_LINK_CLASS}>Downloads</Link>
+            <Link href="/contributors" className={FOOTER_LINK_CLASS}>Team</Link>
+            <Link href="/blog" className={FOOTER_LINK_CLASS}>Blog</Link>
+            <Link href="/faq" className={FOOTER_LINK_CLASS}>FAQ</Link>
+            <Link href="/keybox" className={FOOTER_LINK_CLASS}>Keybox</Link>
+            <a
+              href="https://github.com/AxionAOSP"
+              target="_blank"
+              rel="noreferrer"
+              className={FOOTER_LINK_CLASS}
+            >
+              Source Code
+            </a>
           </div>
         </div>
       </div>

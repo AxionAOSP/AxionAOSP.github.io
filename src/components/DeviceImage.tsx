@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Smartphone } from "lucide-react";
 
@@ -8,9 +8,10 @@ interface DeviceImageProps {
   sources: string[];
   alt: string;
   className?: string;
+  fallback?: ReactNode;
 }
 
-export default function DeviceImage({ sources, alt, className }: DeviceImageProps) {
+export default function DeviceImage({ sources, alt, className, fallback }: DeviceImageProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [hasFailed, setHasFailed] = useState(false);
 
@@ -18,6 +19,9 @@ export default function DeviceImage({ sources, alt, className }: DeviceImageProp
   const validSources = sources.filter((src) => src && src.trim() !== "");
 
   if (validSources.length === 0 || hasFailed) {
+    if (fallback !== undefined) {
+      return <>{fallback}</>;
+    }
     return (
       <div className={`flex items-center justify-center ${className || ''}`}>
         <Smartphone className="w-1/2 h-1/2 text-white/10" />
