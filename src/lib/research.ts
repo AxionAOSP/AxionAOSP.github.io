@@ -13,6 +13,22 @@ export interface ResearchDoc extends ResearchDocMetadata {
   content: string;
 }
 
+interface GitHubContentItem {
+  type: 'file';
+  name: string;
+}
+
+function isResearchMarkdownFile(item: unknown): item is GitHubContentItem {
+  if (typeof item !== 'object' || item === null) return false;
+  if (!('type' in item) || !('name' in item)) return false;
+  return (
+    item.type === 'file' &&
+    typeof item.name === 'string' &&
+    item.name.endsWith('.md') &&
+    item.name.toLowerCase() !== 'readme.md'
+  );
+}
+
 function getHeaders(): Record<string, string> {
   return {
     'Accept': 'application/vnd.github.v3+json',
@@ -100,12 +116,7 @@ export async function getResearchDocs(): Promise<ResearchDocMetadata[]> {
     const items = await response.json();
     if (!Array.isArray(items)) return [];
 
-    const mdFiles = items.filter(
-      (item: any) =>
-        item.type === 'file' &&
-        item.name.endsWith('.md') &&
-        item.name.toLowerCase() !== 'readme.md'
-    );
+    const mdFiles = items.filter(isResearchMarkdownFile);
 
     const docs: ResearchDocMetadata[] = [];
 

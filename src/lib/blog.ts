@@ -50,7 +50,7 @@ export function getPostBySlug(slug: string): BlogPost | null {
       banner: data.banner ? getAssetUrl(data.banner) : '',
       content: content.replaceAll('/blog/res/img', getAssetUrl('/blog/res/img')),
     };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
