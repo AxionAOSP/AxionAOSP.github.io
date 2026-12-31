@@ -24,17 +24,17 @@ function CodeWindow() {
         <pre className="leading-relaxed">
           <span className="text-purple-400">unsigned int</span> <span className="text-blue-400">computeUclampMin</span>() {"{"}<br/>
           {"    "}
-          <span className="text-gray-500">// Per-Hz uclamp floors: 60Hz -{">"} 82, 120Hz -{">"} 106</span><br/>
+          <span className="text-gray-500">{"// Per-Hz uclamp floors: 60Hz -> 82, 120Hz -> 106"}</span><br/>
           {"    "}
           <span className="text-purple-400">unsigned int</span> base = sUclampMinForHz[sHzBucket];<br/><br/>
           {"    "}
-          <span className="text-gray-500">// Clamp to [uclampLower=106, uclampUpper=344]</span><br/>
+          <span className="text-gray-500">{"// Clamp to [uclampLower=106, uclampUpper=344]"}</span><br/>
           {"    "}
           base = std::clamp(base, sUclampLower, sUclampUpper);<br/><br/>
           {"    "}
           <span className="text-purple-400">if</span> (sEarlyFrameBoost) {"{"}<br/>
           {"        "}
-          <span className="text-gray-500">// Real-time SCHED_RR elevation for RenderThread</span><br/>
+          <span className="text-gray-500">{"// Real-time SCHED_RR elevation for RenderThread"}</span><br/>
           {"        "}
           base = std::max(base, sBoostEarly);<br/>
           {"    "}{"}"}<br/><br/>
@@ -134,7 +134,7 @@ export default function ResearchShowcase() {
           Engineered from<br />the kernel up.
         </h2>
         <p className="mt-6 text-lg md:text-xl text-[var(--color-axion-text-secondary)] max-w-2xl mx-auto leading-relaxed">
-          We don't just patch AOSP. We study scheduling bottlenecks, rewrite render engines, and build frameworks that push hardware to its absolute limit.
+          We don{"'"}t just patch AOSP. We study scheduling bottlenecks, rewrite render engines, and build frameworks that push hardware to its absolute limit.
         </p>
       </div>
 
@@ -168,7 +168,7 @@ export default function ResearchShowcase() {
                 <div className="mt-1 w-5 h-5 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
                   <div className="w-2 h-2 rounded-full bg-white/60" />
                 </div>
-                <p className="text-white/80 leading-relaxed"><strong className="text-white">Dynamic uclamp:</strong> SurfaceFlinger's CPU uclamp floors are dynamically adjusted based on the current refresh rate (60/90/120Hz) to guarantee frame deadlines.</p>
+                <p className="text-white/80 leading-relaxed"><strong className="text-white">Dynamic uclamp:</strong> SurfaceFlinger{"'"}s CPU uclamp floors are dynamically adjusted based on the current refresh rate (60/90/120Hz) to guarantee frame deadlines.</p>
               </li>
             </ul>
           </div>

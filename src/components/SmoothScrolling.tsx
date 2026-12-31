@@ -1,7 +1,7 @@
 "use client";
 
-import { ReactLenis } from "lenis/react";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactLenis, type LenisRef } from "lenis/react";
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -11,39 +11,52 @@ interface SmoothScrollingProps {
   children: ReactNode;
 }
 
+function subscribePointer(): () => void {
+  return () => undefined;
+}
+
+function getIsTouchSnapshot(): boolean {
+  return (
+    "ontouchstart" in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+function getServerTouchSnapshot(): boolean {
+  return false;
+}
+
 export default function SmoothScrolling({ children }: SmoothScrollingProps) {
-  const lenisRef = useRef<any>(null);
-  const [isTouch, setIsTouch] = useState<boolean>(false);
+  const lenisRef = useRef<LenisRef>(null);
+  const isTouch = useSyncExternalStore(
+    subscribePointer,
+    getIsTouchSnapshot,
+    getServerTouchSnapshot,
+  );
 
   useEffect(() => {
-    const isTouchDevice =
-      "ontouchstart" in window ||
-      navigator.maxTouchPoints > 0 ||
-      window.matchMedia("(pointer: coarse)").matches;
-
-    setIsTouch(isTouchDevice);
-
     gsap.config({ force3D: true });
-    ScrollTrigger.config({ 
+    ScrollTrigger.config({
       limitCallbacks: true,
-      ignoreMobileResize: true 
+      ignoreMobileResize: true,
     });
 
-    if (!isTouchDevice) {
+    if (!isTouch) {
       function update(time: number) {
         if (lenisRef.current?.lenis) {
           lenisRef.current.lenis.raf(time * 1000);
         }
       }
-    
+
       gsap.ticker.add(update);
-      gsap.ticker.lagSmoothing(0); // Important for perfect sync
-    
+      gsap.ticker.lagSmoothing(0);
+
       return () => {
         gsap.ticker.remove(update);
       };
     }
-  }, []);
+  }, [isTouch]);
 
   if (isTouch) {
     return <>{children}</>;

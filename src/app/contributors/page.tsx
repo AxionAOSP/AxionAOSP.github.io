@@ -1,4 +1,3 @@
-import Link from "next/link";
 import TeamConstellation from "@/components/TeamConstellation";
 import ContributorsGrid from "./ContributorsGrid";
 

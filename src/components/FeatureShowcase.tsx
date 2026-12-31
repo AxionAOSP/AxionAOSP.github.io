@@ -237,9 +237,6 @@ function FeatureRow({ group, index }: { group: typeof featureGroups[0]; index: n
       {/* Screens Block */}
       <div ref={screensRef} className={`flex-1 w-full md:w-auto relative z-10 flex items-center md:items-end ${group.screens.length === 1 ? "justify-center" : "justify-start"} md:justify-center gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] pb-8 md:pb-0 pt-6 md:pt-0 px-6 md:px-0 -mx-6 md:mx-0 touch-pan-x touch-pan-y`}>
         {group.screens.map((screen, i) => {
-          // Stagger vertical offset for visual interest
-          const yOffset = i % 2 === 0 ? 0 : 24;
-
           if (isLandscape && (screen.caption === "Game Library" || screen.caption === "Settings" || screen.caption === "Per-Game Profiles" || screen.caption === "AxPC Mode")) {
             return <WideFrame key={i} src={screen.src} caption={screen.caption} className={i % 2 === 0 ? "" : "md:mt-6"} />;
           }

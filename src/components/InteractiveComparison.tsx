@@ -21,7 +21,6 @@ export default function InteractiveComparison() {
   };
 
   const handleMouseDown = () => { isDragging.current = true; };
-  const handleMouseUp = () => { isDragging.current = false; };
 
   useEffect(() => {
     const onMouseMove = (e: MouseEvent) => { if (isDragging.current) handleMove(e.clientX); };

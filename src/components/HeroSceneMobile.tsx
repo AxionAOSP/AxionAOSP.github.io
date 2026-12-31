@@ -39,8 +39,8 @@ export default function HeroSceneMobile() {
       );
 
       // Fade up elements on scroll
-      const fadeElements = gsap.utils.toArray(".fade-up");
-      fadeElements.forEach((el: any) => {
+      const fadeElements = gsap.utils.toArray<HTMLElement>(".fade-up");
+      fadeElements.forEach((el) => {
         gsap.fromTo(el,
           { opacity: 0, y: 50 },
           {

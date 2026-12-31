@@ -27,7 +27,7 @@ export default async function ResearchPage() {
             <BookOpen className="w-12 h-12 text-[var(--color-axion-accent-secondary)] mx-auto mb-4 opacity-60" />
             <h3 className="text-xl font-bold text-white mb-2">No Research Docs Found</h3>
             <p className="text-white/60">
-              We couldn't load the research papers right now. Please check back later.
+              We couldn{"'"}t load the research papers right now. Please check back later.
             </p>
           </div>
         ) : (

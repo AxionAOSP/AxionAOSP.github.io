@@ -65,7 +65,7 @@ export default function KeyboxPage() {
         const idEcPublicKey = forge.asn1.oidToDer("1.2.840.10045.2.1").getBytes();
         const prime256v1 = forge.asn1.oidToDer("1.2.840.10045.3.1.7").getBytes();
         
-        const asn1 = forge.asn1 as any;
+        const { asn1 } = forge;
         const algorithmIdentifier = asn1.create(asn1.Class.UNIVERSAL, asn1.Type.SEQUENCE, true, [
           asn1.create(asn1.Class.UNIVERSAL, asn1.Type.OID, false, idEcPublicKey),
           asn1.create(asn1.Class.UNIVERSAL, asn1.Type.OID, false, prime256v1),
@@ -82,7 +82,7 @@ export default function KeyboxPage() {
         throw new Error("Unsupported key format.");
       }
       return pkcs8Pem;
-    } catch (err) {
+    } catch {
       return null;
     }
   };
@@ -144,8 +144,8 @@ export default function KeyboxPage() {
         
         setConvertedXml(updatedXml);
         setConversionSuccess(true);
-      } catch (err: any) {
-        setErrorMsg(err.message || "Failed to process keybox XML.");
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error && err.message ? err.message : "Failed to process keybox XML.");
       }
     };
 
@@ -168,8 +168,9 @@ export default function KeyboxPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (err: any) {
-      setErrorMsg("Failed to trigger download file: " + err.message);
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err);
+      setErrorMsg("Failed to trigger download file: " + detail);
     }
   };
 

@@ -36,13 +36,38 @@ const floatingPositions = [
   { x: "36vw", y: "13vh", rotation: 0 }
 ];
 
-const depthWallpapers = [
+interface DepthWallpaper {
+  src: string;
+  title: string;
+  tag: string;
+}
+
+const depthWallpapers: DepthWallpaper[] = [
   { src: `${basePath}/assets/depth1.webp`, title: "Air Jordan 3D", tag: "Sports" },
   { src: `${basePath}/assets/depth2.webp`, title: "London Mist", tag: "Urban" },
   { src: `${basePath}/assets/depth3.webp`, title: "Burj Horizon", tag: "Architecture" },
   { src: `${basePath}/assets/depth4.webp`, title: "Porsche 911", tag: "Automotive" },
   { src: `${basePath}/assets/depth5.webp`, title: "Tower of Pisa", tag: "Landmark" },
 ];
+
+interface DepthPhoneProps {
+  wp: DepthWallpaper;
+  innerRef: React.Ref<HTMLDivElement>;
+  className?: string;
+}
+
+function DepthPhone({ wp, innerRef, className = "" }: DepthPhoneProps) {
+  return (
+    <div ref={innerRef} className={`absolute bottom-0 w-[220px] md:w-[260px] lg:w-[320px] aspect-[9/20.5] rounded-[2.2rem] border-[3px] border-white/10 overflow-hidden shadow-2xl bg-black will-change-transform ${className}`}>
+      <Image src={wp.src} alt={wp.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover object-top" />
+      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 to-transparent z-10 flex flex-col justify-end p-4">
+        <span className="text-[10px] uppercase tracking-widest text-[var(--color-axion-accent)] font-semibold truncate">{wp.tag}</span>
+        <div className="text-sm font-bold text-white truncate">{wp.title}</div>
+      </div>
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-4 h-4 bg-black rounded-full z-40" />
+    </div>
+  );
+}
 
 export default function HeroScene() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,7 +82,6 @@ export default function HeroScene() {
   // Phone references
   const phonesContainerRef = useRef<HTMLDivElement>(null);
   const phoneEntryRef = useRef<HTMLDivElement>(null);
-  const mainWallpaperRef = useRef<HTMLImageElement>(null);
   const blankWallpaperRef = useRef<HTMLImageElement>(null);
   const blurOverlayRef = useRef<HTMLDivElement>(null);
   const depthWallpaperRef = useRef<HTMLImageElement>(null);
@@ -247,19 +271,6 @@ export default function HeroScene() {
 
     return () => mm.revert();
   }, []);
-
-  // Helper for extra phones (Depth Wallpapers)
-  const DepthPhone = ({ wp, innerRef, className = "" }: { wp: any, innerRef: React.Ref<HTMLDivElement>, className?: string }) => (
-    <div ref={innerRef} className={`absolute bottom-0 w-[220px] md:w-[260px] lg:w-[320px] aspect-[9/20.5] rounded-[2.2rem] border-[3px] border-white/10 overflow-hidden shadow-2xl bg-black will-change-transform ${className}`}>
-      <Image src={wp.src} alt={wp.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover object-top" />
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 to-transparent z-10 flex flex-col justify-end p-4">
-        <span className="text-[10px] uppercase tracking-widest text-[var(--color-axion-accent)] font-semibold truncate">{wp.tag}</span>
-        <div className="text-sm font-bold text-white truncate">{wp.title}</div>
-      </div>
-      {/* Notch */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-4 h-4 bg-black rounded-full z-40" />
-    </div>
-  );
 
   return (
     <section ref={containerRef} className="relative h-screen w-full overflow-hidden text-white flex flex-col justify-center items-center">
