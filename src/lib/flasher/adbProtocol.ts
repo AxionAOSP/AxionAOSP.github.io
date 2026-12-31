@@ -37,7 +37,7 @@ const ADB_HEADER_OFFSET = {
 } as const;
 const ADB_MAGIC_MASK = 0xffffffff;
 
-const SIDELOAD_COMMAND_BYTES = 8;
+export const SIDELOAD_COMMAND_BYTES = 8;
 const SIDELOAD_COMMAND_DONE = "DONEDONE";
 const SIDELOAD_COMMAND_FAIL = "FAILFAIL";
 const SIDELOAD_BLOCK_PATTERN = /^[0-9]{8}$/;
