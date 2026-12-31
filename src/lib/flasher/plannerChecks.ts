@@ -74,12 +74,18 @@ export function quoteShellArg(arg: string): string {
   return SHELL_SAFE_ARG_REGEX.test(arg) ? arg : "'" + arg.replaceAll("'", "'\\''") + "'";
 }
 
+export function isDynamicTopology(
+  topology: DeviceTopologyType, profile: DeviceFlashProfile
+): boolean {
+  return DYNAMIC_TOPOLOGY_MAP[topology] ?? profile.supportsDynamicPartitions;
+}
+
 export function resolvePartitionUsbModes(
   partition: string, topology: DeviceTopologyType, profile: DeviceFlashProfile
 ): UsbConnectionMode[] {
   const base = partition.trim().toLowerCase().replace(PARTITION_SLOT_SUFFIX_REGEX, "");
-  const isDynamic = DYNAMIC_TOPOLOGY_MAP[topology] ?? profile.supportsDynamicPartitions;
-  return isDynamic && LOGICAL_PARTITIONS.has(base) ? ["fastbootd"] : ["fastboot"];
+  return isDynamicTopology(topology, profile) && LOGICAL_PARTITIONS.has(base)
+    ? ["fastbootd"] : ["fastboot"];
 }
 
 export function getNormalizedPartitionName(pkg: LocalPackageSelection): string {

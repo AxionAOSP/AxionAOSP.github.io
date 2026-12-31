@@ -4,8 +4,9 @@ import { describe, it } from "node:test";
 import {
   addCommonDeviceChecks, addOtaMatchIssues, addVanillaSlotSwitchWarning, createAccumulator,
   finalizeFastbootAndModeChecks, findLocalPartitionPackage, findProfileSlotPolicy,
-  formatFastbootFlashCli, getNormalizedPartitionName, pushIssue, resolveEffectiveSlotPolicy,
-  resolveEffectiveTopology, resolvePartitionUsbModes, validateLocalPackageMetadata,
+  formatFastbootFlashCli, getNormalizedPartitionName, isDynamicTopology, pushIssue,
+  resolveEffectiveSlotPolicy, resolveEffectiveTopology, resolvePartitionUsbModes,
+  validateLocalPackageMetadata,
   type FlashPlanRequest, type PlanAccumulator,
 } from "./plannerChecks";
 import type {
@@ -82,6 +83,10 @@ describe("plannerChecks", () => {
     for (const [part, topo, prof, mode] of rows) {
       assert.deepEqual(resolvePartitionUsbModes(part, topo, prof), [mode]);
     }
+    assert.equal(isDynamicTopology("ab-vab", leg), true);
+    assert.equal(isDynamicTopology("ab-legacy", PROF), false);
+    assert.equal(isDynamicTopology("unknown", PROF), true);
+    assert.equal(isDynamicTopology("samsung-recovery-only", leg), false);
   });
   it("applies live detectedTopology only when identity matches or both fields are empty", () => {
     const p = { ...PROF, codename: " cheetah ", topology: "ab-dynamic" as const };
