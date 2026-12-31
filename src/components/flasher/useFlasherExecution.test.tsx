@@ -1,226 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { act, StrictMode, useEffect } from "react";
-import { buildLiveDeviceInfoFromProps } from "@/lib/flasher/adbProps";
-import { FastbootWebUsbClient } from "@/lib/flasher/fastbootTransport";
-import type { FlashPlan, FlashStep, LiveDeviceInfo, LogEntry } from "@/lib/flasher/types";
-import { UsbInterfaceClaimError, type ConnectedUsbSession } from "@/lib/flasher/webusbTransport";
+import { act } from "react";
+import type { FlashStep, LiveDeviceInfo } from "@/lib/flasher/types";
+import type { ConnectedUsbSession } from "@/lib/flasher/webusbTransport";
+import { cleanupActiveTestDom, installTestDom, TestEvent } from "./domTestHarness";
 import {
-  cleanupActiveTestDom, installTestDom, renderInAct, TestEvent, type TestNode,
-} from "./domTestHarness";
-import {
-  useFlasherExecution, type FlasherExecutionCatalog, type FlasherExecutionDeps,
-  type UseFlasherExecutionOptions, type UseFlasherExecutionResult,
-} from "./useFlasherExecution";
-
-const SPEC = { vid: 0x18d1, pid: 0x4ee0, alt: 0x4ee1, bytes: 512, total: 1024, pct: 50,
-  bps: 256, ts: 1767225600, deltaMd5: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" };
-const CLAIM_ERR = new UsbInterfaceClaimError("Unable to claim USB interface.");
-const PROGRESS = { phase: "Sideloading", transferredBytes: SPEC.bytes, totalBytes: SPEC.total,
-  percent: SPEC.pct, bytesPerSecond: SPEC.bps };
-const noop = () => undefined;
-const noopAsync = async (): Promise<void> => undefined;
-type UsbConnectionListener = (this: USB, event: USBConnectionEvent) => void;
-type SessionOptions = {
-  probe?: () => Promise<LiveDeviceInfo>;
-  cancel?: () => Promise<void>;
-  reboot?: () => Promise<void>;
-  usbDevice?: USBDevice;
-  codename?: string;
-};
-const makeUsbDevice = (productId = SPEC.pid, serialNumber = "S1"): USBDevice => ({
-  vendorId: SPEC.vid, productId, deviceClass: 0, deviceSubclass: 0, deviceProtocol: 0,
-  manufacturerName: "Test", productName: "Device", serialNumber, configuration: null,
-  configurations: [], opened: true, open: noopAsync, close: noopAsync, reset: noopAsync,
-  selectConfiguration: noopAsync, claimInterface: noopAsync, releaseInterface: noopAsync,
-  selectAlternateInterface: noopAsync, clearHalt: noopAsync,
-  transferIn: async () => ({ status: "ok", data: new DataView(new ArrayBuffer(0)) }),
-  transferOut: async () => ({ bytesWritten: 0, status: "ok" }),
-});
-const MOCK_USB = makeUsbDevice();
-interface FakeUsbApi extends USB {
-  devices: USBDevice[];
-  listeners: Set<UsbConnectionListener>;
-  connectListeners: Set<UsbConnectionListener>;
-  emit: (type: "connect" | "disconnect", device: USBDevice) => void;
-}
-function createFakeUsb(devices: USBDevice[] = []): FakeUsbApi {
-  const listeners = new Set<UsbConnectionListener>();
-  const connectListeners = new Set<UsbConnectionListener>();
-  const setFor = (type: string) => (type === "disconnect" ? listeners : connectListeners);
-  const usb = Object.assign(new EventTarget(), {
-    devices, listeners, connectListeners,
-    getDevices: async () => [...usb.devices],
-    requestDevice: async () => MOCK_USB,
-    addEventListener(
-      type: string,
-      listener: UsbConnectionListener | EventListenerOrEventListenerObject | null
-    ) {
-      if (typeof listener === "function") setFor(type).add(listener);
-    },
-    removeEventListener(
-      type: string,
-      listener: UsbConnectionListener | EventListenerOrEventListenerObject | null
-    ) {
-      if (typeof listener === "function") setFor(type).delete(listener);
-    },
-    emit(type: "connect" | "disconnect", device: USBDevice) {
-      const event = Object.assign(new Event(type), { device }) as USBConnectionEvent;
-      [...setFor(type)].forEach((listener) => listener.call(usb, event));
-    },
-  });
-  return usb as unknown as FakeUsbApi;
-}
-async function withUsb(usb: USB, run: () => Promise<void>): Promise<void> {
-  const previous = Object.getOwnPropertyDescriptor(navigator, "usb");
-  Object.defineProperty(navigator, "usb", { value: usb, configurable: true });
-  try {
-    await run();
-  } finally {
-    if (previous) {
-      Object.defineProperty(navigator, "usb", previous);
-    } else {
-      Reflect.deleteProperty(navigator, "usb");
-    }
-  }
-}
-const BASE_DEPS: Partial<FlasherExecutionDeps> = {
-  isWebUsbSupported: () => true, getWebUsbUnsupportedReason: () => null,
-  rebootReconnectDelayMs: 0, reconnectUsbSession: async () => null,
-  connectAuthorizedUsbSession: async () => null, forgetUsbDevice: noopAsync,
-};
-const settleUi = () => act(() => Promise.resolve());
-const flushTicks = (action?: () => void) => act(async () => {
-  action?.();
-  for (let index = 0; index < 6; index += 1) await Promise.resolve();
-});
-const dispatchEvent = (target: TestNode, name: string) => flushTicks(() => {
-  target.dispatchEvent(new TestEvent(name));
-});
-const setVis = (doc: object, value: "visible" | "hidden") => {
-  Object.defineProperty(doc, "visibilityState", { value, configurable: true });
-};
-const defer = <T,>() => Promise.withResolvers<T>();
-function trackEventCount(node: TestNode, eventName: string) {
-  let count = 0;
-  const originalAdd = node.addEventListener.bind(node);
-  const originalRemove = node.removeEventListener.bind(node);
-  node.addEventListener = (type, listener, options) => {
-    if (type === eventName) count += 1;
-    originalAdd(type, listener, options);
-  };
-  node.removeEventListener = (type, listener, options) => {
-    if (type === eventName) count -= 1;
-    originalRemove(type, listener, options);
-  };
-  return () => count;
-}
-function createRunSpy(gate?: Promise<{ succeeded: boolean }>) {
-  let count = 0;
-  let session: ConnectedUsbSession | null = null;
-  const executePlan = async (_plan: FlashPlan, getSession: () => ConnectedUsbSession | null) => {
-    count += 1;
-    session = getSession();
-    return gate ?? { succeeded: true };
-  };
-  return { count: () => count, session: () => session, executePlan };
-}
-function makePlan(overrides?: Partial<FlashPlan>, step?: Partial<FlashStep>): FlashPlan {
-  const defaultStep: FlashStep = {
-    id: "step-1", type: "adb-sideload", title: "Sideload", detail: "Apply OTA",
-    artifactMd5: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ...step,
-  };
-  return {
-    deviceCodename: "cheetah", mode: "ota-update", topology: "ab-vab", issues: [],
-    cliCommands: [], requiresDestructiveConfirm: false, destructiveSummary: null,
-    ...overrides, steps: step ? [defaultStep] : (overrides?.steps ?? [defaultStep]),
-  };
-}
-function makeSession(options?: SessionOptions) {
-  const usb = options?.usbDevice ?? MOCK_USB;
-  const info = buildLiveDeviceInfoFromProps("fastboot", usb.serialNumber ?? "S1",
-    { "ro.product.device": options?.codename ?? "cheetah" });
-  const fastboot = new FastbootWebUsbClient(usb);
-  const reboots: string[] = [];
-  fastboot.probeDevice = options?.probe ?? (async () => info);
-  fastboot.cancelSnapshotUpdate = options?.cancel ?? noopAsync;
-  fastboot.reboot = async (target = "system") => {
-    reboots.push(target);
-    await options?.reboot?.();
-  };
-  let closed = 0;
-  const session: ConnectedUsbSession = {
-    kind: "fastboot", usbDevice: usb, fastboot, info,
-    get isClosed() { return closed > 0; },
-    close: async () => { closed += 1; },
-  };
-  return { session, reboots, closedCount: () => closed };
-}
-function makeCatalog(catalogOverrides?: Partial<FlasherExecutionCatalog>) {
-  const tracked = { failedDeltaIds: new Set<string>(), preferDelta: true };
-  const catalog: FlasherExecutionCatalog = {
-    autoSelectUsbDevice: noop, mode: "ota-update", flavor: "GMS", activeBundle: null,
-    activeCdnFile: null, effectiveRelease: null, isBundleBlocked: false, setSelectedCdnFile: noop,
-    setMode: noop, setFlavor: noop, setLocalPackages: noop,
-    setFailedDeltaIds: (updater) => {
-      const next = typeof updater === "function" ? updater(tracked.failedDeltaIds) : updater;
-      tracked.failedDeltaIds = new Set(next);
-    },
-    setPreferDelta: (updater) => {
-      tracked.preferDelta = typeof updater === "function" ? updater(tracked.preferDelta) : updater;
-    },
-    ...catalogOverrides,
-  };
-  return { catalog, tracked };
-}
-type HookExtraOpts = Partial<
-  Pick<UseFlasherExecutionOptions, "expectedDeviceCodename" | "isExpectedDevice">
->;
-const expectCodename = (codename: string): HookExtraOpts => (
-  { expectedDeviceCodename: codename, isExpectedDevice: (info) => info.codename === codename }
-);
-function mountHook(
-  deps: Partial<FlasherExecutionDeps>, cat?: Partial<FlasherExecutionCatalog>, strict = false,
-  extra?: HookExtraOpts, dom = installTestDom()
-) {
-  const refs = { mounted: { current: true }, running: { current: false }, cleanups: 0 };
-  const logs: string[] = [];
-  const { catalog, tracked } = makeCatalog(cat);
-  let latest: UseFlasherExecutionResult | null = null;
-  const mergedDeps = { ...BASE_DEPS, ...deps };
-  const appendLog = (level: LogEntry["level"], message: string) => {
-    logs.push(`${level}:${message}`);
-  };
-  const Probe = ({ nextExtra }: { nextExtra?: HookExtraOpts }) => {
-    useEffect(() => {
-      refs.mounted.current = true;
-      return () => {
-        refs.mounted.current = false;
-        refs.cleanups += 1;
-      };
-    }, []);
-    latest = useFlasherExecution({
-      mountedRef: refs.mounted,
-      isRunningRef: refs.running,
-      catalog,
-      deps: mergedDeps,
-      appendLog,
-      ...nextExtra,
-    });
-    return null;
-  };
-  const rerender = (nextExtra?: HookExtraOpts) => {
-    const node = <Probe nextExtra={nextExtra} />;
-    renderInAct(dom.root, strict ? <StrictMode>{node}</StrictMode> : node);
-  };
-  rerender(extra);
-  const state = (): UseFlasherExecutionResult => {
-    if (!latest) throw new Error("Execution hook did not mount.");
-    return latest;
-  };
-  return { dom, logs, tracked, refs, state, rerender };
-}
+  CLAIM_ERR, createFakeUsb, createRunSpy, defer, dispatchEvent, expectCodename, flushTicks,
+  makePlan, makeSession, makeUsbDevice, MOCK_USB, mountHook, PROGRESS, setVis, settleUi, SPEC,
+  trackEventCount, withUsb,
+} from "./useFlasherExecutionTestUtils";
 
 describe("useFlasherExecution", () => {
   afterEach(cleanupActiveTestDom);
@@ -416,14 +205,8 @@ describe("useFlasherExecution", () => {
         connectAuthorizedUsbSession: async (device) => (
           device === MOCK_USB ? first.session : second.session
         ),
-        forgetUsbDevice: async (device) => {
-          forgotten.push(device);
-        },
-      }, {
-        autoSelectUsbDevice: (code) => {
-          selected.push(code);
-        },
-      });
+        forgetUsbDevice: async (device) => { forgotten.push(device); },
+      }, { autoSelectUsbDevice: (code) => { selected.push(code); } });
       assert.deepEqual([fakeUsb.connectListeners.size, fakeUsb.listeners.size], [1, 1]);
       await flushTicks();
       assert.deepEqual([state().liveDevice?.mode, selected], ["fastboot", ["cheetah"]]);
@@ -463,12 +246,7 @@ describe("useFlasherExecution", () => {
   it("auto-reconnects on focus after UsbInterfaceClaimError and clears connectError", async () => {
     const fakeUsb = createFakeUsb();
     const { session } = makeSession();
-    let getDevicesCalls = 0;
     let authCalls = 0;
-    fakeUsb.getDevices = async () => {
-      getDevicesCalls += 1;
-      return [...fakeUsb.devices];
-    };
     await withUsb(fakeUsb, async () => {
       const { dom, state } = mountHook({
         requestUsbSession: async () => { throw CLAIM_ERR; },
@@ -487,10 +265,10 @@ describe("useFlasherExecution", () => {
       await dispatchEvent(dom.window, "focus");
       assert.deepEqual([authCalls, state().connectError, state().liveDevice?.mode],
         [1, null, "fastboot"]);
-      const probes = getDevicesCalls;
+      const probes = fakeUsb.getDevicesCalls;
       await flushTicks(() => fakeUsb.emit("disconnect", MOCK_USB));
       await dispatchEvent(dom.window, "focus");
-      assert.equal(getDevicesCalls, probes);
+      assert.equal(fakeUsb.getDevicesCalls, probes);
     });
   });
 
@@ -534,12 +312,7 @@ describe("useFlasherExecution", () => {
 
   it("does not probe USB on focus when idle with no prior connectError", async () => {
     const fakeUsb = createFakeUsb();
-    let getDevicesCalls = 0;
     let authCalls = 0;
-    fakeUsb.getDevices = async () => {
-      getDevicesCalls += 1;
-      return [...fakeUsb.devices];
-    };
     await withUsb(fakeUsb, async () => {
       const { dom, state } = mountHook({
         connectAuthorizedUsbSession: async () => {
@@ -548,34 +321,25 @@ describe("useFlasherExecution", () => {
         },
       });
       await flushTicks();
-      assert.deepEqual([getDevicesCalls, state().connectError], [1, null]);
+      assert.deepEqual([fakeUsb.getDevicesCalls, state().connectError], [1, null]);
       fakeUsb.devices = [MOCK_USB];
       setVis(dom.document, "visible");
       await flushTicks(() => {
         dom.window.dispatchEvent(new TestEvent("focus"));
         dom.document.dispatchEvent(new TestEvent("visibilitychange"));
       });
-      assert.deepEqual([getDevicesCalls, authCalls], [1, 0]);
+      assert.deepEqual([fakeUsb.getDevicesCalls, authCalls], [1, 0]);
     });
   });
 
   it("removes focus and visibilitychange listeners on unmount", async () => {
     const fakeUsb = createFakeUsb([MOCK_USB]);
-    let getDevicesCalls = 0;
-    fakeUsb.getDevices = async () => {
-      getDevicesCalls += 1;
-      return [...fakeUsb.devices];
-    };
     const dom = installTestDom();
     const focusCount = trackEventCount(dom.window, "focus");
     const visCount = trackEventCount(dom.document, "visibilitychange");
     await withUsb(fakeUsb, async () => {
       const { logs } = mountHook(
-        {
-          connectAuthorizedUsbSession: async () => {
-            throw CLAIM_ERR;
-          },
-        },
+        { connectAuthorizedUsbSession: async () => { throw CLAIM_ERR; } },
         undefined, false, undefined, dom
       );
       assert.deepEqual([focusCount(), visCount()], [1, 1]);
@@ -583,11 +347,11 @@ describe("useFlasherExecution", () => {
       assert.ok(logs.includes(`error:${CLAIM_ERR.message}`));
       act(() => dom.root.unmount());
       assert.deepEqual([focusCount(), visCount()], [0, 0]);
-      const callsAtUnmount = getDevicesCalls;
+      const callsAtUnmount = fakeUsb.getDevicesCalls;
       setVis(dom.document, "visible");
       dom.window.dispatchEvent(new TestEvent("focus"));
       dom.document.dispatchEvent(new TestEvent("visibilitychange"));
-      assert.equal(getDevicesCalls, callsAtUnmount);
+      assert.equal(fakeUsb.getDevicesCalls, callsAtUnmount);
     });
   });
 
@@ -626,9 +390,7 @@ describe("useFlasherExecution", () => {
       const { dom, state } = mountHook({
         connectAuthorizedUsbSession: async () => {
           authCalls += 1;
-          if (shouldFail) {
-            throw CLAIM_ERR;
-          }
+          if (shouldFail) throw CLAIM_ERR;
           return session;
         },
         requestUsbSession: async () => {
